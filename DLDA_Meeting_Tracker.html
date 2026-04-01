@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DLDA Meeting Tracker — 2 Church St</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; background: #f5f4f0; color: #1a1a18; min-height: 100vh; }
+  header { background: #fff; border-bottom: 0.5px solid #dddbd2; padding: 18px 32px; display: flex; align-items: baseline; gap: 16px; }
+  header h1 { font-size: 17px; font-weight: 500; }
+  header span { font-size: 13px; color: #888780; }
+  .container { max-width: 900px; margin: 0 auto; padding: 24px 24px; }
+  .summary-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .stat { background: #fff; border-radius: 8px; padding: 10px 18px; border: 0.5px solid #dddbd2; }
+  .stat-label { font-size: 11px; color: #888780; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+  .stat-val { font-size: 22px; font-weight: 500; color: #1a1a18; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .filter-btn { font-size: 12px; padding: 4px 12px; border-radius: 8px; border: 0.5px solid #c8c6bc; background: transparent; color: #888780; cursor: pointer; }
+  .filter-btn.active { background: #eeecea; color: #1a1a18; border-color: #888780; }
+  .meeting-card { border: 0.5px solid #dddbd2; border-radius: 12px; margin-bottom: 10px; overflow: hidden; background: #fff; }
+  .card-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; background: #fff; transition: background 0.15s; }
+  .card-header:hover { background: #f5f4f0; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; flex-shrink: 0; }
+  .avatar-high { background: #FCEBEB; color: #791F1F; }
+  .avatar-medium { background: #FAEEDA; color: #633806; }
+  .avatar-low { background: #EAF3DE; color: #27500A; }
+  .header-main { flex: 1; min-width: 0; }
+  .contact-name { font-size: 14px; font-weight: 500; color: #1a1a18; }
+  .contact-meta { font-size: 12px; color: #888780; margin-top: 1px; }
+  .header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
+  .priority-badge { font-size: 11px; padding: 2px 8px; border-radius: 8px; font-weight: 500; }
+  .p-high { background: #FCEBEB; color: #791F1F; }
+  .p-medium { background: #FAEEDA; color: #633806; }
+  .p-low { background: #EAF3DE; color: #27500A; }
+  .status-select { font-size: 12px; padding: 3px 8px; border: 0.5px solid #c8c6bc; border-radius: 8px; background: #fff; color: #1a1a18; cursor: pointer; }
+  .expand-icon { font-size: 14px; color: #888780; width: 16px; text-align: center; }
+  .card-body { padding: 0 16px 16px; border-top: 0.5px solid #dddbd2; display: none; }
+  .card-body.open { display: block; }
+  .section-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; color: #888780; margin: 14px 0 6px; }
+  .field-row { display: flex; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+  .field-group { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 140px; }
+  .field-label { font-size: 11px; color: #888780; }
+  .field-input { font-size: 12px; padding: 5px 8px; border: 0.5px solid #c8c6bc; border-radius: 8px; background: #fff; color: #1a1a18; outline: none; }
+  .field-input:focus { border-color: #888780; }
+  .email-link { font-size: 12px; color: #185FA5; text-decoration: none; }
+  .email-link:hover { text-decoration: underline; }
+  .open-issues { background: #f5f4f0; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .issue-item { font-size: 12px; color: #5f5e5a; padding: 4px 0; border-bottom: 0.5px solid #dddbd2; line-height: 1.5; }
+  .issue-item:last-child { border-bottom: none; }
+  .issue-item strong { color: #1a1a18; font-weight: 500; }
+  .agenda-list { list-style: none; padding: 0; }
+  .agenda-item { font-size: 12px; color: #5f5e5a; padding: 3px 0 3px 16px; position: relative; line-height: 1.6; }
+  .agenda-item::before { content: "—"; position: absolute; left: 0; color: #c8c6bc; }
+  .copy-btn { font-size: 12px; padding: 6px 14px; border: 0.5px solid #c8c6bc; border-radius: 8px; background: transparent; color: #1a1a18; cursor: pointer; margin-top: 12px; width: 100%; transition: background 0.15s; }
+  .copy-btn:hover { background: #f5f4f0; }
+  .copy-btn.copied { color: #27500A; border-color: #3B6D11; }
+  .provisions-tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 8px; background: #f5f4f0; color: #5f5e5a; margin: 2px 2px 2px 0; border: 0.5px solid #dddbd2; }
+  .last-saved { font-size: 11px; color: #aaa9a0; margin-top: 20px; text-align: right; }
+  @media print {
+    body { background: #fff; }
+    .filters, .copy-btn, .field-input { display: none; }
+    .card-body { display: block !important; }
+    .expand-icon { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>DLDA Meeting Tracker</h1>
+  <span>2 Church Street — Negotiation Workstream</span>
+</header>
+<div class="container">
+  <div class="summary-bar" id="summary-bar"></div>
+  <div class="filters">
+    <button class="filter-btn active" data-filter="all" onclick="filterCards(this)">All</button>
+    <button class="filter-btn" data-filter="high" onclick="filterCards(this)">High priority</button>
+    <button class="filter-btn" data-filter="medium" onclick="filterCards(this)">Medium</button>
+    <button class="filter-btn" data-filter="low" onclick="filterCards(this)">Low</button>
+    <button class="filter-btn" data-filter="not-scheduled" onclick="filterCards(this)">Not scheduled</button>
+  </div>
+  <div id="cards"></div>
+  <div class="last-saved" id="last-saved"></div>
+</div>
+
+<script>
+const meetings = [
+  {
+    name: "Laura Brown", email: "lebrown@newhavenct.gov", initials: "LB", role: "Design",
+    topic: "Design review — plaza, streetscape, pedestrian connection", priority: "high",
+    provisions: ["Art. 5 §5.1", "Art. 7 §7.4, 7.6", "Art. 3 §3.1", "Exhibit C"],
+    openIssues: [
+      { label: "Public Plaza", detail: "Combine 101 and 2 Church plazas? Clarify stewardship, maintenance, event permitting (TGSSD vs. Winstanley). Proposed elevator TBD." },
+      { label: "Pedestrian Connection", detail: "In or out? Fallback = parking/activation/teardown plan needed before community will accept." },
+      { label: "Streetscape", detail: "Consistency with 101 College; integrate campus design with YSM/YNHH." }
+    ],
+    agenda: [
+      "Review proposed plaza scope — combined 101 + 2 Church structure vs. separate ownership",
+      "Confirm public use/programming framework and event permitting authority",
+      "Decision: pedestrian connection in or out; if out, agree on fallback plan",
+      "Streetscape alignment with 101 College and campus integration",
+      "Elevator proposal — status and City position"
+    ]
+  },
+  {
+    name: "Nancy Mendel", email: "nancy.mendel@winnicklaw.com", initials: "NM", role: "Environmental",
+    topic: "Phase 1 + 2 environmental, release-based regime, DLDA §9 timeline", priority: "medium",
+    provisions: ["Art. 1", "Art. 9 §9.1–9.2", "Art. 10 §10.1"],
+    openIssues: [
+      { label: "Environmental Timeline", detail: "City wants to move faster than DLDA allows — phase 1+2 sequencing vs. release-based regime. §10.1 D 1+2 may be N/A." }
+    ],
+    agenda: [
+      "Map current phase 1+2 schedule against DLDA §9 release-based framework",
+      "Identify where DLDA language creates delays vs. City preferred pace",
+      "Confirm whether §10.1(D) 1+2 provisions apply or can be set aside",
+      "Agree on language changes needed before BOA submission"
+    ]
+  },
+  {
+    name: "[Contact TBD] — Soil / Liability", email: "", initials: "SL", role: "Site Improvements",
+    topic: "Soil removal liability, license agreement, duct bank", priority: "high",
+    provisions: ["Art. 4 §4.1", "Art. 5 §5.1–5.2", "Art. 12.2 license", "Exhibit F, H"],
+    openIssues: [
+      { label: "Site Improvements / Enabling Work", detail: "Developer option: remove 10K CY soil and/or relocate duct bank. Drainage line reservation of rights also present. Unsettled: is cost estimate based on actual design or conservative drafting?" },
+      { label: "Soil removal", detail: "§12.2 license agreement and Exhibit govern. Confirm liability allocation between City and developer." }
+    ],
+    agenda: [
+      "Review liability framework under §12.2 license — City vs. developer obligations",
+      "Confirm scope of 10K CY soil removal option: triggered by what, at whose cost?",
+      "Duct bank relocation: City position is do not move — confirm this holds",
+      "Drainage line reservation of rights — scope and conditions",
+      "Verify cost estimate basis: design-informed or conservative placeholder?"
+    ]
+  },
+  {
+    name: "Jeff Thereault", email: "jthereault@hntb.com", initials: "JT", role: "Civil Engineering",
+    topic: "Enabling work, duct bank, drainage, DECD cost optimization", priority: "high",
+    provisions: ["Art. 4 §4.1", "Art. 5 §5.3", "Art. 10 §10.1", "Exhibit H"],
+    openIssues: [
+      { label: "Enabling Work", detail: "Do not move duct bank or drainage line (City position). Need itemized cost estimate to understand/optimize DECD funding." },
+      { label: "Dates and Timeline", detail: "June to BOA, in the ground by Fall 2026. Civil specs must support this." }
+    ],
+    agenda: [
+      "Walk through itemized enabling work cost estimate — line-item review for DECD optimization",
+      "Confirm civil specs align with City position: no duct bank or drainage line relocation",
+      "Review Exhibit H scope — any gaps vs. current design understanding?",
+      "Timeline pressure check: what needs to be resolved for June BOA submission?",
+      "Flag any civil issues that could affect Fall 2026 construction start"
+    ]
+  },
+  {
+    name: "Doug Hausladen", email: "dhausladen@nhparking.com", initials: "DH", role: "Parking",
+    topic: "Parking / TDM — shared parking, NHPA proposal, BD3 demand", priority: "low",
+    provisions: ["Art. 1", "Art. 4 §4.1", "Art. 11 §11.2"],
+    openIssues: [
+      { label: "Parking / TDM", detail: "BD3 zone has no parking requirement but demand will exist. WSE has delivered a Parking Agreement Proposal to NHPA. Possible shared parking with 100 College and other TDM concepts." }
+    ],
+    agenda: [
+      "Review WSE Parking Agreement Proposal — City's initial response",
+      "Evaluate shared parking concept with 100 College: feasibility and conditions",
+      "Discuss TDM strategies appropriate for BD3 context",
+      "Confirm Art. 11 §11.2 language meets City needs given no formal parking requirement"
+    ]
+  },
+  {
+    name: "Nichole Jefferson", email: "njeffers@newhavenct.gov", initials: "NJ", role: "Workforce — §12½ & Construction Jobs",
+    topic: "§12½ language, construction workforce training", priority: "medium",
+    provisions: ["Art. 5 §5.1–5.2", "Art. 7 §7.1–7.3"],
+    openIssues: [
+      { label: "12½ & 12¼ (Core and Shell)", detail: "Ensure usual approved language is in the DLDA. No major issues anticipated." },
+      { label: "Construction Workforce", detail: "More robust construction workforce training needed — not strongly included at 101 College. Explore what stronger language looks like." },
+      { label: "Permanent Jobs", detail: "Opportunity to leverage QuantumCT workforce programs. Developer can 'endeavor to' pursue quantum jobs but cannot commit to QuantumCT-specific language." }
+    ],
+    agenda: [
+      "Confirm §12½ approved language is carried over correctly from prior DLDAs",
+      "Draft stronger construction workforce training language vs. 101 College baseline",
+      "Discuss QuantumCT workforce program integration — 'endeavor to' vs. binding commitment",
+      "Review Art. 7 §7.1–7.3 for any gaps in permanent job creation obligations"
+    ]
+  },
+  {
+    name: "Lilia Snyder", email: "lsnyder@newhavenct.gov", initials: "LS", role: "Small Contractor Dev. — §12¼",
+    topic: "§12¼ language, small business fair improvements", priority: "low",
+    provisions: ["Art. 7 §7.1, 7.3"],
+    openIssues: [
+      { label: "Small Business Fair", detail: "Needs improvement compared with prior projects. Specifics TBD." },
+      { label: "12¼", detail: "Ensure approved language is in the DLDA. Low risk." }
+    ],
+    agenda: [
+      "Review §12¼ language — confirm approved boilerplate is current",
+      "Identify what specifically underperformed in small business fair at prior projects",
+      "Draft improved small business fair commitments for Art. 7 §7.3",
+      "Align with Nichole's construction workforce work where pipelines overlap"
+    ]
+  },
+  {
+    name: "Tunnels & Driveways Group", email: "", initials: "TD", role: "Infrastructure — Tunnel Scope",
+    topic: "Church St bridge, arc bridge, Parcel B segment, wayfinding, hazmat", priority: "high",
+    provisions: ["Art. 4 §4.1", "Art. 5 §5.1", "Art. 13 §13.2–13.6", "Art. 14 §14.1–14.2", "Exhibits E–N"],
+    openIssues: [
+      { label: "Tunnels and Drives", detail: "Is Church St bridge/arc bridge part of the tunnel? (Not in WSE definition.) Parcel B is the last tunnel/drive segment. City to align final design and operational guidance." },
+      { label: "Tunnel scope items", detail: "1. 'Under Church St' considered part of tunnel. 2. Arc bridge re-alignment not an added cost. 3. Hazard/toxicity restrictions with City, YNHH, others. 4. Wayfinding issue unresolved. 5. Align design so Exhibit M is no longer necessary." },
+      { label: "Consulting partner", detail: "Being selected. New elements may include wayfinding, emergency signals, hazardous materials restrictions. Funding: $37.5M." },
+      { label: "Jacob work", detail: "Temperature check needed to ensure all required specs are in baseline cost estimate." }
+    ],
+    agenda: [
+      "Resolve Church St bridge / arc bridge — in or out of tunnel definition?",
+      "Confirm Parcel B as final tunnel/drive segment; review boundary definitions",
+      "Arc bridge re-alignment: confirm not treated as added cost",
+      "Hazard/toxicity restrictions — align with City, YNHH, and relevant parties",
+      "Wayfinding: status and path to resolution before Exhibit M can be retired",
+      "Status of consulting partner selection; confirm new scope elements (emergency signals, hazmat)",
+      "Temperature check on Jacob's baseline cost estimate vs. full spec requirements"
+    ]
+  },
+  {
+    name: "Traffic, Transportation & Parking Dept.", email: "", initials: "TT", role: "City Agency — Staging",
+    topic: "Construction staging, Temple St/MLK, College St two-way conversion", priority: "medium",
+    provisions: ["Art. 3 §3.1", "Art. 4 §4.1", "Exhibit C"],
+    openIssues: [
+      { label: "Temple Street / MLK", detail: "City will consult developer on conceptual enhancements to Temple St between MLK and Chapel. Process not yet started." },
+      { label: "College Street / MLK", detail: "Opportunity to revisit on-street parking on MLK and possible two-way conversion of College Street." },
+      { label: "Construction staging", detail: "No specific open issues noted in tracker — confirm staging plan aligns with ROW and streetscape work." }
+    ],
+    agenda: [
+      "Review proposed construction staging plan — ROW impacts on Temple St, College St, MLK",
+      "Temple St enhancements: kick off conceptual discussion with developer consultation plan",
+      "College St two-way conversion feasibility — timing relative to construction staging",
+      "On-street parking changes on MLK: City position and community engagement needs",
+      "Confirm Exhibit C reflects current streetscape and staging understanding"
+    ]
+  }
+];
+
+const STORAGE_KEY = 'dlda_tracker_state';
+const container = document.getElementById('cards');
+let state = {};
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) state = JSON.parse(saved);
+  } catch(e) { state = {}; }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const el = document.getElementById('last-saved');
+    if (el) el.textContent = 'Last saved: ' + new Date().toLocaleTimeString();
+  } catch(e) {}
+}
+
+function getInviteText(m) {
+  const issues = m.openIssues.map(i => '• ' + i.label + ': ' + i.detail).join('\n');
+  const agenda = m.agenda.map((a, i) => (i+1) + '. ' + a).join('\n');
+  const provisions = m.provisions.join(', ');
+  const emailLine = m.email ? 'Email: ' + m.email : 'Email: TBD';
+  return 'MEETING: 2 Church St DLDA — ' + m.topic + '\nContact: ' + m.name + ' (' + m.role + ')\n' + emailLine + '\nRelevant provisions: ' + provisions + '\n\nOPEN ISSUES:\n' + issues + '\n\nPROPOSED AGENDA:\n' + agenda;
+}
+
+loadState();
+
+meetings.forEach((m, i) => {
+  if (!state[i]) state[i] = { status: 'not-started', date: '', time: '', notes: '', scheduled: false };
+
+  const card = document.createElement('div');
+  card.className = 'meeting-card';
+  card.dataset.priority = m.priority;
+  card.dataset.idx = i;
+  card.dataset.scheduled = state[i].scheduled ? 'yes' : 'no';
+
+  const issueHTML = m.openIssues.map(iss =>
+    '<div class="issue-item"><strong>' + iss.label + ':</strong> ' + iss.detail + '</div>'
+  ).join('');
+
+  const agendaHTML = m.agenda.map(a =>
+    '<li class="agenda-item">' + a + '</li>'
+  ).join('');
+
+  const provHTML = m.provisions.map(p =>
+    '<span class="provisions-tag">' + p + '</span>'
+  ).join('');
+
+  const emailDisplay = m.email
+    ? '<a class="email-link" href="mailto:' + m.email + '">' + m.email + '</a>'
+    : '<input class="field-input" type="email" placeholder="email TBD" value="' + (state[i].email || '') + '" onchange="updateField(' + i + ', \'email\', this.value)" />';
+
+  card.innerHTML =
+    '<div class="card-header" onclick="toggleCard(' + i + ')">' +
+      '<div class="avatar avatar-' + m.priority + '">' + m.initials + '</div>' +
+      '<div class="header-main">' +
+        '<div class="contact-name">' + m.name + '</div>' +
+        '<div class="contact-meta">' + m.role + ' · ' + (m.email || 'email TBD') + '</div>' +
+      '</div>' +
+      '<div class="header-right">' +
+        '<span class="priority-badge p-' + m.priority + '">' + m.priority.charAt(0).toUpperCase() + m.priority.slice(1) + '</span>' +
+        '<select class="status-select" id="status-' + i + '" onchange="changeStatus(event,' + i + ')" onclick="event.stopPropagation()">' +
+          '<option value="not-started"' + (state[i].status==='not-started'?' selected':'') + '>Not started</option>' +
+          '<option value="scheduled"' + (state[i].status==='scheduled'?' selected':'') + '>Scheduled</option>' +
+          '<option value="completed"' + (state[i].status==='completed'?' selected':'') + '>Completed</option>' +
+          '<option value="follow-up"' + (state[i].status==='follow-up'?' selected':'') + '>Follow-up needed</option>' +
+        '</select>' +
+        '<span class="expand-icon" id="icon-' + i + '">▸</span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="card-body" id="body-' + i + '">' +
+      '<div class="section-label">Contact & scheduling</div>' +
+      '<div class="field-row">' +
+        '<div class="field-group" style="flex:2;min-width:200px;">' +
+          '<span class="field-label">Email</span>' + emailDisplay +
+        '</div>' +
+        '<div class="field-group">' +
+          '<span class="field-label">Meeting date</span>' +
+          '<input class="field-input" type="date" value="' + (state[i].date||'') + '" onchange="markScheduled(this,' + i + ')" />' +
+        '</div>' +
+        '<div class="field-group">' +
+          '<span class="field-label">Time</span>' +
+          '<input class="field-input" type="time" value="' + (state[i].time||'') + '" onchange="updateField(' + i + ',\'time\',this.value)" />' +
+        '</div>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<div class="field-group" style="flex:1;min-width:260px;">' +
+          '<span class="field-label">Notes</span>' +
+          '<input class="field-input" type="text" placeholder="Add notes…" value="' + (state[i].notes||'') + '" onchange="updateField(' + i + ',\'notes\',this.value)" />' +
+        '</div>' +
+      '</div>' +
+      '<div class="section-label">DLDA provisions</div>' +
+      '<div style="margin-bottom:8px;">' + provHTML + '</div>' +
+      '<div class="section-label">Open issues from tracker</div>' +
+      '<div class="open-issues">' + issueHTML + '</div>' +
+      '<div class="section-label">Proposed agenda</div>' +
+      '<ul class="agenda-list">' + agendaHTML + '</ul>' +
+      '<button class="copy-btn" id="copy-' + i + '" onclick="copyInvite(' + i + ')">Copy invite text ↗</button>' +
+    '</div>';
+
+  container.appendChild(card);
+});
+
+updateSummary();
+
+function toggleCard(i) {
+  const body = document.getElementById('body-' + i);
+  const icon = document.getElementById('icon-' + i);
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  icon.textContent = isOpen ? '▸' : '▾';
+}
+
+function changeStatus(e, i) {
+  e.stopPropagation();
+  state[i].status = e.target.value;
+  saveState();
+  updateSummary();
+}
+
+function markScheduled(input, i) {
+  state[i].date = input.value;
+  state[i].scheduled = !!input.value;
+  const card = document.querySelector('[data-idx="' + i + '"]');
+  card.dataset.scheduled = input.value ? 'yes' : 'no';
+  if (input.value && state[i].status === 'not-started') {
+    state[i].status = 'scheduled';
+    document.getElementById('status-' + i).value = 'scheduled';
+  }
+  saveState();
+  updateSummary();
+}
+
+function updateField(i, field, value) {
+  state[i][field] = value;
+  saveState();
+}
+
+function copyInvite(i) {
+  const text = getInviteText(meetings[i]);
+  navigator.clipboard.writeText(text).then(function() {
+    const btn = document.getElementById('copy-' + i);
+    btn.textContent = 'Copied ✓';
+    btn.classList.add('copied');
+    setTimeout(function() { btn.textContent = 'Copy invite text ↗'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function filterCards(btn) {
+  document.querySelectorAll('.filter-btn').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+  const f = btn.dataset.filter;
+  document.querySelectorAll('.meeting-card').forEach(function(card) {
+    const pMatch = f === 'all' || card.dataset.priority === f;
+    const nsMatch = f !== 'not-scheduled' || card.dataset.scheduled === 'no';
+    card.style.display = (pMatch && nsMatch) ? '' : 'none';
+  });
+}
+
+function updateSummary() {
+  const total = meetings.length;
+  const scheduled = Object.values(state).filter(function(s) { return s.status === 'scheduled'; }).length;
+  const completed = Object.values(state).filter(function(s) { return s.status === 'completed'; }).length;
+  document.getElementById('summary-bar').innerHTML =
+    '<div class="stat"><div class="stat-label">Total</div><div class="stat-val">' + total + '</div></div>' +
+    '<div class="stat"><div class="stat-label">Scheduled</div><div class="stat-val">' + scheduled + '</div></div>' +
+    '<div class="stat"><div class="stat-label">Completed</div><div class="stat-val">' + completed + '</div></div>' +
+    '<div class="stat"><div class="stat-label">Remaining</div><div class="stat-val">' + (total - completed) + '</div></div>';
+}
+</script>
+</body>
+</html>
